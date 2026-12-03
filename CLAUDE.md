@@ -7,8 +7,12 @@ before making structural decisions. Do not re-research what is already recorded 
 ## Status
 
 - Phase 0 (research): done — `docs/RESEARCH.md`
-- Phase 1 (architecture): drafted — `docs/ARCHITECTURE.md`, awaiting the owner's answers (section 14)
-- Phase 2 (MVP): not started. No application code exists yet.
+- Phase 1 (architecture): done — `docs/ARCHITECTURE.md` (section 15 lists what changed since)
+- Phase 2 (MVP): built, awaiting the owner's review. Link → transcript → candidates → clip →
+  9:16 render with captions → download, with pipeline view and cost accounting.
+  Verified end to end only with fake providers; real STT/LLM calls, YouTube/Drive ingest and
+  the Docker build have not been run yet (no keys and no Docker in the build sandbox).
+- Phase 3 (clip editor): not started.
 
 Update this section at the end of every phase.
 
@@ -23,19 +27,21 @@ Update this section at the end of every phase.
   Record verified prices in `config/pricing.yaml` with a `verified_at` date.
 - Read files selectively; use grep/glob; tail long logs.
 
-## Layout (planned)
+## Layout
 
 ```
-apps/web/         Next.js App Router, TS strict, Tailwind, shadcn/ui, TanStack Query
-apps/api/         FastAPI: REST, auth, orchestration, SSE
-workers/media/    Dramatiq actors, one module per pipeline step
-packages/core/    Pure Python domain logic: schemas, EDL, alignment, LLM adapter, pricing
-packages/shared/  Generated TS types from OpenAPI — never edit by hand
-prompts/          Versioned prompts: <task>/<version>.md
-evals/            Prompt eval set
-config/           models.yaml, pricing.yaml, budgets.yaml, platforms.yaml, caption_presets/
-infra/            docker-compose, Dockerfiles, Caddyfile
-reference/        Shallow clones of reference repos — gitignored, read-only
+apps/web/           Next.js App Router, TS strict, Tailwind 4, TanStack Query (design: docs/DESIGN.md)
+apps/api/           FastAPI: REST, auth, SSE, media
+workers/media/      Dramatiq actors; one handler per pipeline step in steps/
+packages/core/      Pure Python domain logic: transcript, selection, EDL, captions, framing,
+                    ffmpeg command builder, LLM/STT adapters, pricing. No I/O besides provider calls.
+packages/platform/  Shared by API and workers: settings, DB models, migrations, queue,
+                    pipeline state machine, cost accounting, storage
+packages/shared/    Generated TS types from OpenAPI — never edit src/api.d.ts by hand
+prompts/            Versioned prompts: <task>/<version>.md
+config/             models.yaml, pricing.yaml, budgets.yaml, platforms.yaml
+infra/              docker-compose, Dockerfiles, Caddyfile (docs/DEPLOY.md)
+reference/          Shallow clones of reference repos — gitignored, read-only
 ```
 
 ## Non-negotiable design rules
@@ -65,8 +71,27 @@ reference/        Shallow clones of reference repos — gitignored, read-only
 
 ## Commands
 
-None yet. When Phase 2 scaffolding lands, document here: install, dev, lint, typecheck, test,
-type generation, migrations, and how to run a single test.
+```
+uv sync && pnpm install && scripts/fetch_models.sh     # install
+uv run ruff check . && uv run ruff format --check .    # Python lint
+uv run mypy packages apps workers                      # Python types (strict)
+uv run pytest                                          # all Python tests (needs ffmpeg)
+uv run pytest packages/core/tests/test_core.py -k framing   # a single test
+pnpm lint && pnpm typecheck && pnpm build              # web
+pnpm gen:api                                           # regenerate TS types after any API change
+uv run alembic -c packages/platform/alembic.ini revision --autogenerate -m "..."   # new migration
+uv run alembic -c packages/platform/alembic.ini upgrade head
+```
+
+Running the stack locally and in Docker: `docs/DEPLOY.md`. Tests use SQLite and the `fake`
+provider (see `conftest.py`); the same trick works for manual runs without API keys.
+
+Gotchas:
+- `GOOGLE_DRIVE_API_KEY` is deliberately not named `GOOGLE_API_KEY`: the Gemini SDK would pick
+  that one up as its own key.
+- The queue never retries (`max_retries=0`): a retry could repeat a paid model call. Retries are
+  explicit, through `pipeline.retry_step`.
+- Step handlers register on import of `clipforge_workers.actors`.
 
 ## Content rights
 

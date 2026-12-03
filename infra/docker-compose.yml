@@ -1,0 +1,103 @@
+# Single-server deployment. From the repository root:
+#   cp .env.example .env   (fill it in)
+#   docker compose -f infra/docker-compose.yml up -d --build
+name: clipforge
+
+x-app: &app
+  build:
+    context: ..
+    dockerfile: infra/Dockerfile.python
+    args:
+      INSTALL_POT_PLUGIN: ${INSTALL_POT_PLUGIN:-0}
+  env_file: ../.env
+  environment: &app-env
+    DATABASE_URL: postgresql+psycopg://clipforge:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/clipforge
+    REDIS_URL: redis://redis:6379/0
+    COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  volumes:
+    - data:/data
+    - ../config:/app/config:ro
+    - ../prompts:/app/prompts:ro
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: clipforge
+      POSTGRES_DB: clipforge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clipforge"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    <<: *app
+    command: ["alembic", "-c", "packages/platform/alembic.ini", "upgrade", "head"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    <<: *app
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *app
+    # One process group serves every queue; split per queue when one server is not enough.
+    command: ["dramatiq", "clipforge_workers.actors", "-Q", "io", "cpu", "llm", "render", "-p", "${WORKER_PROCESSES:-3}", "-t", "2"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    stop_grace_period: 60s
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on: [api, web]
+    restart: unless-stopped
+
+  # Optional: PO tokens for YouTube. Enable with `--profile youtube-pot`, build with
+  # INSTALL_POT_PLUGIN=1 and set YTDLP_POT_BASE_URL=http://pot-provider:4416 in .env.
+  pot-provider:
+    image: brainicism/bgutil-ytdlp-pot-provider:latest
+    profiles: [youtube-pot]
+    restart: unless-stopped
+
+volumes:
+  data:
+  pgdata:
+  redisdata:
+  caddydata:

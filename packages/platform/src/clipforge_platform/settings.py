@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     # Provider keys. The Anthropic and Gemini SDKs read their own variables directly.
     elevenlabs_api_key: str = ""
     soniox_api_key: str = ""
-    google_api_key: str = ""  # Google Drive downloads of link-shared files
+    google_drive_api_key: str = ""  # Drive downloads of link-shared files (not the Gemini key)
 
     # Ingest
     ytdlp_proxy: str = ""

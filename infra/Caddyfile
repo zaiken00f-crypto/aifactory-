@@ -1,0 +1,14 @@
+# SITE_ADDRESS is a domain (automatic HTTPS) or ":80" for plain HTTP behind another proxy.
+{$SITE_ADDRESS::80} {
+	@api path /api/*
+	handle @api {
+		# Server-sent events must not be buffered or compressed.
+		reverse_proxy api:8000 {
+			flush_interval -1
+		}
+	}
+	handle {
+		encode zstd gzip
+		reverse_proxy web:3000
+	}
+}

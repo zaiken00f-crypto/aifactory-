@@ -124,9 +124,9 @@ def _fetch_youtube(ctx: StepContext, source: Source, folder: Path) -> tuple[Path
 
 
 def _fetch_drive(ctx: StepContext, source: Source, folder: Path) -> tuple[Path, str, str]:
-    key = ctx.settings.google_api_key
+    key = ctx.settings.google_drive_api_key
     if not key:
-        raise StepFailed("GOOGLE_API_KEY is not set; it is required for Google Drive links")
+        raise StepFailed("GOOGLE_DRIVE_API_KEY is not set; it is required for Google Drive links")
     params = {"key": key, "supportsAllDrives": "true"}
     with httpx.Client(timeout=httpx.Timeout(60.0, read=300.0), follow_redirects=True) as client:
         meta = client.get(
