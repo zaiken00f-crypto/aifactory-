@@ -373,6 +373,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Audio */
+        Audio: {
+            /**
+             * Loudnorm Lufs
+             * @default -14
+             */
+            loudnorm_lufs: number;
+        };
         /** CallOut */
         CallOut: {
             /** Audio Seconds */
@@ -543,6 +551,19 @@ export interface components {
              */
             weight: number;
         };
+        /** Captions */
+        Captions: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Preset
+             * @default bold-pop
+             */
+            preset: string;
+        };
         /** ChapterOut */
         ChapterOut: {
             /** Start */
@@ -593,10 +614,7 @@ export interface components {
             created_at: string;
             /** Duration */
             duration: number | null;
-            /** Edl */
-            edl: {
-                [key: string]: unknown;
-            } | null;
+            edl: components["schemas"]["Edl"] | null;
             /** Id */
             id: string;
             preview: components["schemas"]["Preview"] | null;
@@ -660,6 +678,52 @@ export interface components {
             /** Total Usd */
             total_usd: number;
         };
+        /** Edl */
+        Edl: {
+            audio?: components["schemas"]["Audio"];
+            captions?: components["schemas"]["Captions"];
+            framing?: components["schemas"]["Framing"];
+            output?: components["schemas"]["Output"];
+            /** Overlays */
+            overlays?: components["schemas"]["Overlay"][];
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+            /** Segments */
+            segments: components["schemas"]["Segment"][];
+            source: components["schemas"]["SourceRef"];
+            /** Words */
+            words: components["schemas"]["EdlWord"][];
+        };
+        /** EdlWord */
+        EdlWord: {
+            /**
+             * Deleted
+             * @default false
+             */
+            deleted: boolean;
+            /** End */
+            end: number;
+            /** Index */
+            index: number;
+            /** Start */
+            start: number;
+            /** Text */
+            text: string;
+        };
+        /** Framing */
+        Framing: {
+            /**
+             * Analyzer Version
+             * @default 1
+             */
+            analyzer_version: number;
+            /** Keys */
+            keys?: components["schemas"]["FramingKey"][];
+            manual?: components["schemas"]["ManualFraming"] | null;
+        };
         /** FramingChoice */
         FramingChoice: {
             /**
@@ -674,6 +738,22 @@ export interface components {
              */
             x: number;
         };
+        /** FramingKey */
+        FramingKey: {
+            /**
+             * Cut
+             * @default false
+             */
+            cut: boolean;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "single" | "contain";
+            /** T */
+            t: number;
+            viewport?: components["schemas"]["Viewport"] | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -684,12 +764,66 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * ManualFraming
+         * @description The owner's override. The analysed ``keys`` are kept so "auto" can be restored.
+         */
+        ManualFraming: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "single" | "contain";
+            /**
+             * X
+             * @default 0.5
+             */
+            x: number;
+        };
         /** MeOut */
         MeOut: {
             /** Auth Enabled */
             auth_enabled: boolean;
             /** Authenticated */
             authenticated: boolean;
+        };
+        /** Output */
+        Output: {
+            /**
+             * Aspect
+             * @default 9:16
+             * @enum {string}
+             */
+            aspect: "9:16" | "1:1" | "16:9";
+            /**
+             * Fps
+             * @default 30
+             */
+            fps: number;
+            /**
+             * Height
+             * @default 1920
+             */
+            height: number;
+            /**
+             * Width
+             * @default 1080
+             */
+            width: number;
+        };
+        /** Overlay */
+        Overlay: {
+            /** Duration */
+            duration: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "hook" | "cta";
+            /** Start */
+            start?: number | null;
+            /** Text */
+            text: string;
         };
         /** PlatformCopyOut */
         PlatformCopyOut: {
@@ -794,6 +928,24 @@ export interface components {
             created_at: string;
             /** Number */
             number: number;
+        };
+        /** Segment */
+        Segment: {
+            /** Src End */
+            src_end: number;
+            /** Src Start */
+            src_start: number;
+        };
+        /** SourceRef */
+        SourceRef: {
+            /** Duration */
+            duration: number;
+            /** Height */
+            height: number;
+            /** Video Id */
+            video_id: string;
+            /** Width */
+            width: number;
         };
         /** SpriteOut */
         SpriteOut: {
@@ -921,6 +1073,20 @@ export interface components {
             budget_usd?: number | null;
             /** Title */
             title?: string | null;
+        };
+        /**
+         * Viewport
+         * @description Crop rectangle in normalised source coordinates (0-1, top-left origin).
+         */
+        Viewport: {
+            /** H */
+            h: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
     };
     responses: never;

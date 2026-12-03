@@ -1,4 +1,4 @@
-import type { AppConfig, Candidate, CandidateStatus, Clip, Costs, Me, Video, VideoCreate } from "@clipforge/shared";
+import type { AppConfig, Candidate, CandidateStatus, Clip, ClipEdit, Costs, Me, Video, VideoCreate } from "@clipforge/shared";
 
 export class ApiError extends Error {
   constructor(
@@ -59,6 +59,9 @@ export const api = {
   clips: (videoId?: string) => request<Clip[]>(`/clips${videoId ? `?video_id=${videoId}` : ""}`),
   clip: (id: string) => request<Clip>(`/clips/${id}`),
   renderClip: (id: string) => request<Clip>(`/clips/${id}/render`, { method: "POST" }),
+  editClip: (id: string, body: ClipEdit) => request<Clip>(`/clips/${id}/edit`, { method: "PUT", body }),
+  restoreRevision: (id: string, number: number) =>
+    request<Clip>(`/clips/${id}/revisions/${number}/restore`, { method: "POST" }),
 
   costs: () => request<Costs>("/costs"),
   config: () => request<AppConfig>("/config"),

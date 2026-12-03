@@ -12,7 +12,10 @@ before making structural decisions. Do not re-research what is already recorded 
   9:16 render with captions → download, with pipeline view and cost accounting.
   Verified end to end only with fake providers; real STT/LLM calls, YouTube/Drive ingest and
   the Docker build have not been run yet (no keys and no Docker in the build sandbox).
-- Phase 3 (clip editor): not started.
+- Phase 3 (clip editor): built, awaiting the owner's review. Word-based editing (cut, restore,
+  extend, fix caption spelling), render-free preview, caption presets, hook/CTA text, manual
+  framing, revision history with restore. Same verification caveat as Phase 2.
+- Phase 4 (connectors): not started.
 
 Update this section at the end of every phase.
 
@@ -92,6 +95,10 @@ Gotchas:
 - The queue never retries (`max_retries=0`): a retry could repeat a paid model call. Retries are
   explicit, through `pipeline.retry_step`.
 - Step handlers register on import of `clipforge_workers.actors`.
+- Editing rules live only in Python (`packages/core/edl/edit.py`, `preview.py`). The browser
+  executes `ClipOut.preview`; do not re-implement cue packing or framing in TypeScript.
+- Words around a clip are stored in the EDL as `deleted` context. "Deleted" therefore means
+  "not in the clip", whether cut from the middle or lying outside its edges.
 
 ## Content rights
 

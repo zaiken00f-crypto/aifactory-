@@ -1,7 +1,7 @@
 "use client";
 
-import Hls from "hls.js";
-import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { useImperativeHandle, useRef, type Ref } from "react";
+import { useHls } from "@/lib/use-hls";
 
 export interface PlayerHandle {
   /** Play the source from `start`; pause automatically at `end` when given. */
@@ -13,19 +13,7 @@ export function Player({ src, ref }: { src: string; ref: Ref<PlayerHandle> }) {
   const video = useRef<HTMLVideoElement>(null);
   const stopAt = useRef<number | null>(null);
 
-  useEffect(() => {
-    const element = video.current;
-    if (!element) return;
-    if (element.canPlayType("application/vnd.apple.mpegurl")) {
-      element.src = src;
-      return;
-    }
-    if (!Hls.isSupported()) return;
-    const hls = new Hls({ maxBufferLength: 20 });
-    hls.loadSource(src);
-    hls.attachMedia(element);
-    return () => hls.destroy();
-  }, [src]);
+  useHls(video, src);
 
   useImperativeHandle(ref, () => ({
     playRange(start, end) {

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -227,7 +226,7 @@ class ClipOut(BaseModel):
     title: str
     candidate: CandidateOut | None
     revision: int | None
-    edl: dict[str, Any] | None
+    edl: Edl | None
     duration: float | None
     preview: Preview | None
     revisions: list[RevisionOut]
@@ -238,7 +237,8 @@ class ClipOut(BaseModel):
 
 def clip_out(clip: Clip, candidate: Candidate | None, steps: list[PipelineStep]) -> ClipOut:
     revision = clip.revisions[-1] if clip.revisions else None
-    preview = build_preview(Edl.model_validate(revision.edl)) if revision is not None else None
+    edl = Edl.model_validate(revision.edl) if revision is not None else None
+    preview = build_preview(edl) if edl is not None else None
     duration = round(preview.duration, 2) if preview is not None else None
     return ClipOut(
         id=clip.id,
@@ -247,7 +247,7 @@ def clip_out(clip: Clip, candidate: Candidate | None, steps: list[PipelineStep])
         title=clip.title,
         candidate=CandidateOut.of(candidate, clip.id) if candidate else None,
         revision=revision.number if revision else None,
-        edl=revision.edl if revision else None,
+        edl=edl,
         duration=duration,
         preview=preview,
         revisions=[RevisionOut(number=r.number, created_at=r.created_at) for r in clip.revisions[-30:]],
