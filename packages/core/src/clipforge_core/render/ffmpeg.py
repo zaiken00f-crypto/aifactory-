@@ -10,6 +10,7 @@ mutonby/openshorts ``ffmpeg_utils.py`` (MIT).
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -31,7 +32,7 @@ class ClipKey:
 
 
 def _even(value: float) -> int:
-    return max(2, int(round(value / 2)) * 2)
+    return max(2, round(value / 2) * 2)
 
 
 def framing_on_clip_timeline(edl: Edl, timemap: TimeMap) -> list[ClipKey]:
@@ -105,7 +106,7 @@ def _piecewise(points: list[tuple[float, float, bool]], frame: float) -> str:
     if not points:
         return "0"
     terms = [f"{points[0][1]:.2f}"]
-    for (t0, v0, _), (t1, v1, cut) in zip(points, points[1:], strict=False):
+    for (t0, v0, _), (t1, v1, cut) in itertools.pairwise(points):
         delta = v1 - v0
         if abs(delta) < 0.5:
             continue
@@ -193,8 +194,10 @@ def build_render_command(
     def contain_chain(src: str, dst: str) -> list[str]:
         return [
             f"[{src}]split=2[cbg][cfg]",
-            f"[cbg]scale={out_w}:{out_h}:force_original_aspect_ratio=increase,"
-            f"crop={out_w}:{out_h},boxblur=24:4,eq=brightness=-0.08[cbgb]",
+            # Blur a quarter-size copy and scale it back up: same look, a fraction of the cost.
+            f"[cbg]scale={out_w // 4}:{out_h // 4}:force_original_aspect_ratio=increase,"
+            f"crop={out_w // 4}:{out_h // 4},boxblur=8:2,eq=brightness=-0.08,"
+            f"scale={out_w}:{out_h}:flags=bilinear[cbgb]",
             f"[cfg]scale={out_w}:{out_h}:force_original_aspect_ratio=decrease:flags=lanczos[cfgs]",
             f"[cbgb][cfgs]overlay=(W-w)/2:(H-h)/2[{dst}]",
         ]
@@ -228,13 +231,26 @@ def build_render_command(
     if video_encoder == "libx264":
         args += ["-preset", preset, "-crf", str(crf), "-profile:v", "high", "-level", "4.1"]
     args += [
-        "-r", str(fps), "-g", str(fps * 2),
-        "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
-        "-movflags", "+faststart",
-        "-t", f"{timemap.duration:.3f}",
-        "-progress", "pipe:1", "-loglevel", "error",
+        "-r",
+        str(fps),
+        "-g",
+        str(fps * 2),
+        "-c:a",
+        "aac",
+        "-b:a",
+        "160k",
+        "-ar",
+        "48000",
+        "-movflags",
+        "+faststart",
+        "-t",
+        f"{timemap.duration:.3f}",
+        "-progress",
+        "pipe:1",
+        "-loglevel",
+        "error",
         str(output),
-    ]  # fmt: skip
+    ]
     return args
 
 

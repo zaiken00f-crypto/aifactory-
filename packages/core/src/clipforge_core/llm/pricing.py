@@ -40,9 +40,7 @@ def estimate_llm_cost(
     pricing: PricingConfig, model: str, prompt_tokens: int, max_output_tokens: int
 ) -> float:
     """Upper bound used for the pre-call budget check: full-price input, full output cap."""
-    return llm_cost(
-        pricing, model, Usage(input_tokens=prompt_tokens, output_tokens=max_output_tokens)
-    )
+    return llm_cost(pricing, model, Usage(input_tokens=prompt_tokens, output_tokens=max_output_tokens))
 
 
 def stt_cost(pricing: PricingConfig, model: str, audio_seconds: float) -> float:

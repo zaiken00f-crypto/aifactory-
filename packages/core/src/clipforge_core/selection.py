@@ -122,9 +122,7 @@ def resolve_boundaries(
     first = lines[lo].first_word
     last = lines[hi].last_word
     gap_before = words[first].start - (words[first - 1].end if first > 0 else 0.0)
-    gap_after = (
-        words[last + 1].start - words[last].end if last + 1 < len(words) else tail * 2
-    )
+    gap_after = words[last + 1].start - words[last].end if last + 1 < len(words) else tail * 2
     start = words[first].start - min(lead, max(0.0, gap_before) / 2)
     end = words[last].end + min(tail, max(0.0, gap_after) / 2)
     return Boundaries(start=max(0.0, start), end=end, first_word=first, last_word=last)
@@ -185,7 +183,8 @@ def virality_score(scores: CriteriaScores, weights: dict[str, float] | None = No
     total_weight = sum(w.get(name, 0.0) for name in CRITERIA)
     if total_weight <= 0:
         return 0
-    acc = sum(max(0, min(10, getattr(scores, name))) * w.get(name, 0.0) for name in CRITERIA)
+    values: dict[str, int] = scores.model_dump()
+    acc = sum(max(0, min(10, values[name])) * w.get(name, 0.0) for name in CRITERIA)
     return round(acc / total_weight * 10)
 
 

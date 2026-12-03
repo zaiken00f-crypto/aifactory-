@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import itertools
 from pathlib import Path
 
 import pytest
@@ -51,7 +52,7 @@ def test_lines_break_on_punctuation_pause_and_speaker() -> None:
         Word(text="паузы", start=4.9, end=5.2, speaker="S2"),  # speaker change
     ]
     lines = build_lines(words)
-    assert [l.text for l in lines] == [
+    assert [line.text for line in lines] == [
         "Бұл бірінші сөйлем.",
         "Да. Второе предложение",
         "после",
@@ -61,8 +62,9 @@ def test_lines_break_on_punctuation_pause_and_speaker() -> None:
 
 
 def test_render_lines_marks_pauses_speakers_and_loud_parts() -> None:
-    words = words_from([("Сәлем.", 0.0, 0.5), ("Қалайсың?", 0.6, 1.0)]) + [
-        Word(text="Жақсы.", start=4.0, end=4.5, speaker="S2")
+    words = [
+        *words_from([("Сәлем.", 0.0, 0.5), ("Қалайсың?", 0.6, 1.0)]),
+        Word(text="Жақсы.", start=4.0, end=4.5, speaker="S2"),
     ]
     lines = build_lines(words, min_words=1)
     signals = Signals(energy_hop=0.5, energy_db=[-40, -40, -40, -40, -40, -40, -40, -40, -10, -10])
@@ -81,7 +83,7 @@ def test_window_lines_overlap_and_cover_everything() -> None:
     windows = window_lines(lines, max_tokens=400, overlap_lines=2)
     assert len(windows) > 2
     assert windows[0][0].id == 0 and windows[-1][-1].id == lines[-1].id
-    for a, b in zip(windows, windows[1:], strict=False):
+    for a, b in itertools.pairwise(windows):
         assert b[0].id <= a[-1].id  # overlap
 
 
@@ -110,7 +112,9 @@ def test_resolve_candidates_filters_length_and_dedupes() -> None:
 
 
 def test_virality_score_is_weighted_and_bounded() -> None:
-    top = CriteriaScores(hook=10, standalone=10, emotion=10, payoff=10, pace=10, length_fit=10, loop=10, debate=10)
+    top = CriteriaScores(
+        hook=10, standalone=10, emotion=10, payoff=10, pace=10, length_fit=10, loop=10, debate=10
+    )
     low = CriteriaScores(hook=0, standalone=0, emotion=0, payoff=0, pace=0, length_fit=0, loop=0, debate=0)
     hooky = low.model_copy(update={"hook": 10})
     assert virality_score(top) == 100 and virality_score(low) == 0
@@ -118,7 +122,13 @@ def test_virality_score_is_weighted_and_bounded() -> None:
 
 
 def _edl_words() -> list[EdlWord]:
-    spec = [("one", 10.0, 10.4), ("two", 10.5, 10.9), ("three", 11.0, 11.4), ("four", 13.0, 13.4), ("five", 13.5, 13.9)]
+    spec = [
+        ("one", 10.0, 10.4),
+        ("two", 10.5, 10.9),
+        ("three", 11.0, 11.4),
+        ("four", 13.0, 13.4),
+        ("five", 13.5, 13.9),
+    ]
     return [EdlWord(index=i, text=t, start=s, end=e) for i, (t, s, e) in enumerate(spec)]
 
 
@@ -150,10 +160,19 @@ def test_cues_and_ass_follow_the_edited_timeline() -> None:
     assert flat == ["ONE", "THREE", "FOUR", "FIVE"]
     assert all(c.start < c.end for c in cues)
     edl = build_edl(
-        video_id="v", src_width=1920, src_height=1080, src_duration=100, first_word=0, last_word=4,
-        words=[Word(text=w.text, start=w.start, end=w.end) for w in words], clip_start=9.9,
-        clip_end=14.1, framing_keys=[], hook_text="Қазақша хук {x}", cta_text="",
-    )  # fmt: skip
+        video_id="v",
+        src_width=1920,
+        src_height=1080,
+        src_duration=100,
+        first_word=0,
+        last_word=4,
+        words=[Word(text=w.text, start=w.start, end=w.end) for w in words],
+        clip_start=9.9,
+        clip_end=14.1,
+        framing_keys=[],
+        hook_text="Қазақша хук {x}",
+        cta_text="",
+    )
     ass = build_ass(cues, edl.overlays, preset, width=1080, height=1920, clip_duration=timemap.duration)
     assert "PlayResX: 1080" in ass and "Style: Caption,Inter" in ass
     assert ass.count("Dialogue: 1,") == 4
@@ -176,6 +195,15 @@ def test_framing_follows_one_face_and_snaps_on_cuts() -> None:
     assert keys[1].viewport.x + cw / 2 == pytest.approx(0.7, abs=0.01)
 
 
+def test_framing_treats_a_large_jump_as_a_cut() -> None:
+    samples = [
+        FaceSample(t=i * 0.25, faces=(Face(cx=0.3 if i < 20 else 0.72, cy=0.4, w=0.15, h=0.25),))
+        for i in range(40)
+    ]
+    keys = build_framing(samples, [], start=0, end=10, src_w=1920, src_h=1080, out_w=1080, out_h=1920)
+    assert [(k.t, k.cut) for k in keys] == [(0, True), (5.0, True)]  # no slow pan between the two
+
+
 def test_framing_falls_back_to_contain_without_faces_and_clamps_to_frame() -> None:
     empty = [FaceSample(t=i * 0.25) for i in range(20)]
     keys = build_framing(empty, [], start=0, end=5, src_w=1920, src_h=1080, out_w=1080, out_h=1920)
@@ -188,16 +216,26 @@ def test_framing_falls_back_to_contain_without_faces_and_clamps_to_frame() -> No
 def test_render_command_structure() -> None:
     vp = Viewport(x=0.1, y=0.0, w=0.31640625, h=1.0)
     edl = build_edl(
-        video_id="v", src_width=1920, src_height=1080, src_duration=100, first_word=0, last_word=4,
-        words=[Word(text=w.text, start=w.start, end=w.end) for w in _edl_words()], clip_start=9.9,
-        clip_end=14.1, hook_text="Hook", cta_text="",
+        video_id="v",
+        src_width=1920,
+        src_height=1080,
+        src_duration=100,
+        first_word=0,
+        last_word=4,
+        words=[Word(text=w.text, start=w.start, end=w.end) for w in _edl_words()],
+        clip_start=9.9,
+        clip_end=14.1,
+        hook_text="Hook",
+        cta_text="",
         framing_keys=[
             FramingKey(t=9.9, mode="single", viewport=vp, cut=True),
             FramingKey(t=11.0, mode="single", viewport=vp.model_copy(update={"x": 0.2})),
             FramingKey(t=12.0, mode="contain", cut=True),
         ],
-    )  # fmt: skip
-    cmd = build_render_command(edl, source=Path("/in/src.mp4"), ass_file=Path("/t/c.ass"), output=Path("/o.mp4"))
+    )
+    cmd = build_render_command(
+        edl, source=Path("/in/src.mp4"), ass_file=Path("/t/c.ass"), output=Path("/o.mp4")
+    )
     assert cmd.count("-i") == 2 and cmd[cmd.index("-ss") + 1] == "9.900"
     graph = cmd[cmd.index("-filter_complex") + 1]
     assert "concat=n=2:v=1:a=1" in graph
@@ -207,7 +245,9 @@ def test_render_command_structure() -> None:
     # second segment starts inside the "contain" shot and is re-emitted as a cut
     assert keys[-1].mode == "contain" and keys[-1].cut and keys[-1].t == pytest.approx(1.65)
     with pytest.raises(ValueError):
-        build_render_command(edl.model_copy(update={"segments": []}), source=Path("a"), ass_file=None, output=Path("b"))
+        build_render_command(
+            edl.model_copy(update={"segments": []}), source=Path("a"), ass_file=None, output=Path("b")
+        )
     assert TimeMap([Segment(src_start=0, src_end=1)]).duration == 1
 
 
@@ -223,8 +263,12 @@ def test_strict_schema_is_closed_and_ref_free() -> None:
 
 def test_pricing_tiers_cache_and_unknown_models() -> None:
     p = CONFIG.pricing
-    assert llm_cost(p, "claude-haiku-5-5", Usage(input_tokens=50_000, output_tokens=1_000)) == pytest.approx(0.0055)
-    assert llm_cost(p, "claude-haiku-5-5", Usage(input_tokens=150_000, output_tokens=1_000)) == pytest.approx(0.0775)
+    assert llm_cost(p, "claude-haiku-5-5", Usage(input_tokens=50_000, output_tokens=1_000)) == pytest.approx(
+        0.0055
+    )
+    assert llm_cost(p, "claude-haiku-5-5", Usage(input_tokens=150_000, output_tokens=1_000)) == pytest.approx(
+        0.0775
+    )
     cached = Usage(input_tokens=1_000, output_tokens=0, cache_read_tokens=100_000)
     assert llm_cost(p, "claude-opus-5-5", cached) == pytest.approx(0.004 + 0.02)
     assert stt_cost(p, "scribe_v3", 5400) == pytest.approx(0.30)
@@ -259,7 +303,10 @@ def test_stt_parsers_normalise_provider_payloads() -> None:
         },
         "stt-async-v6",
     )
-    assert [(w.text, w.start, w.end, w.speaker) for w in so.words] == [("Guten", 0.0, 0.2, "S1"), ("Morgen!", 0.3, 0.61, "S1")]
+    assert [(w.text, w.start, w.end, w.speaker) for w in so.words] == [
+        ("Guten", 0.0, 0.2, "S1"),
+        ("Morgen!", 0.3, 0.61, "S1"),
+    ]
 
 
 def _fake_config() -> object:
@@ -283,7 +330,9 @@ def test_two_pass_analysis_end_to_end_with_fake_provider() -> None:
     policy = cfg.platforms.clip
     assert all(policy.min_seconds <= c.bounds.duration <= policy.max_seconds for c in episode.candidates)
     shortlist = [(f"c{i}", c) for i, c in enumerate(episode.candidates[:5])]
-    ranked = run_rank(router, cfg, ROOT / "prompts", lines, Signals(), shortlist, language="kk", summary=episode.summary)
+    ranked = run_rank(
+        router, cfg, ROOT / "prompts", lines, Signals(), shortlist, language="kk", summary=episode.summary
+    )
     assert set(ranked) == {cid for cid, _ in shortlist}
     assert [r.task for r in records] == ["understand", "rank"] and all(r.ok for r in records)
 

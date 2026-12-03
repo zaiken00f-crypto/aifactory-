@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass
 
 from clipforge_core.edl.schema import EdlWord, Segment
@@ -30,11 +31,9 @@ def build_segments(
     by_index = {w.index: w for w in words}
     segments: list[Segment] = []
     seg_start = min(clip_start, live[0].start)
-    for prev, nxt in zip(live, live[1:], strict=False):
+    for prev, nxt in itertools.pairwise(live):
         gap = nxt.start - prev.end
-        removed_between = any(
-            by_index[i].deleted for i in range(prev.index + 1, nxt.index) if i in by_index
-        )
+        removed_between = any(by_index[i].deleted for i in range(prev.index + 1, nxt.index) if i in by_index)
         if removed_between:
             pad = min(edit_pad, max(0.0, gap) / 2)
             segments.append(Segment(src_start=seg_start, src_end=prev.end + pad))

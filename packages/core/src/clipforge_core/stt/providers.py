@@ -29,9 +29,7 @@ class STTProvider(Protocol):
 
 def _finish(words: list[Word], provider: str, model: str, language: str | None) -> Transcript:
     duration = words[-1].end if words else 0.0
-    return Transcript(
-        language=language, duration=duration, provider=provider, model=model, words=words
-    )
+    return Transcript(language=language, duration=duration, provider=provider, model=model, words=words)
 
 
 class ElevenLabsSTT:
@@ -78,9 +76,7 @@ def parse_elevenlabs(payload: dict[str, Any], model: str) -> Transcript:
         text = (item.get("text") or "").strip()
         if start is None or end is None or not text:
             continue
-        words.append(
-            Word(text=text, start=float(start), end=float(end), speaker=item.get("speaker_id"))
-        )
+        words.append(Word(text=text, start=float(start), end=float(end), speaker=item.get("speaker_id")))
     return _finish(words, "elevenlabs", model, payload.get("language_code"))
 
 
@@ -177,10 +173,26 @@ class FakeSTT:
         self._duration = duration
 
     def transcribe(self, audio: Path, cfg: TaskModel) -> Transcript:
-        vocab = (
-            "бұл біздің сынақ сөйлесуіміз және мы проверяем как работает нарезка клипов "
-            "сегодня поговорим о том почему это важно"
-        ).split()
+        vocab = [
+            "бұл",
+            "біздің",
+            "сынақ",
+            "сөйлесуіміз",
+            "және",
+            "мы",
+            "проверяем",
+            "как",
+            "работает",
+            "нарезка",
+            "клипов",
+            "сегодня",
+            "поговорим",
+            "о",
+            "том",
+            "почему",
+            "это",
+            "важно",
+        ]
         words: list[Word] = []
         t, i = 0.4, 0
         while t < self._duration - 1.0:

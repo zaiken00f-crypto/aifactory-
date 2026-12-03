@@ -69,9 +69,20 @@ def strict_json_schema(model: type[BaseModel]) -> dict[str, Any]:
     schema = model.model_json_schema()
     defs: dict[str, Any] = schema.get("$defs", {})
     drop = {
-        "title", "default", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
-        "minLength", "maxLength", "minItems", "maxItems", "pattern", "format", "$defs",
-    }  # fmt: skip
+        "title",
+        "default",
+        "minimum",
+        "maximum",
+        "exclusiveMinimum",
+        "exclusiveMaximum",
+        "minLength",
+        "maxLength",
+        "minItems",
+        "maxItems",
+        "pattern",
+        "format",
+        "$defs",
+    }
 
     def walk(node: Any) -> Any:
         if isinstance(node, list):

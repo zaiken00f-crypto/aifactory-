@@ -51,5 +51,5 @@ def build_edl(
         words=edl_words,
         framing=Framing(keys=framing_keys),
         overlays=overlays,
-        output=Output(aspect=aspect, width=width, height=height),  # type: ignore[arg-type]
+        output=Output(aspect=aspect, width=width, height=height),
     )

@@ -43,7 +43,5 @@ class GeminiProvider:
         prompt = (meta.prompt_token_count or 0) if meta else 0
         cached = (meta.cached_content_token_count or 0) if meta else 0
         output = ((meta.candidates_token_count or 0) + (meta.thoughts_token_count or 0)) if meta else 0
-        usage = Usage(
-            input_tokens=max(0, prompt - cached), output_tokens=output, cache_read_tokens=cached
-        )
+        usage = Usage(input_tokens=max(0, prompt - cached), output_tokens=output, cache_read_tokens=cached)
         return LLMResult(parsed=parsed, usage=usage, provider=self.name, model=cfg.model)

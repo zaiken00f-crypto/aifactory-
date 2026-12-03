@@ -107,10 +107,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for overlay in overlays:
         if not overlay.text.strip():
             continue
-        if overlay.start is None:
-            start = max(0.0, clip_duration - overlay.duration)
-        else:
-            start = overlay.start
+        start = max(0.0, clip_duration - overlay.duration) if overlay.start is None else overlay.start
         end = min(clip_duration, start + overlay.duration)
         if end <= start:
             continue

@@ -12,7 +12,9 @@ re-implemented here.
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass, field
+from itertools import pairwise
 
 from clipforge_core.edl.schema import FramingKey, Viewport
 
@@ -125,6 +127,7 @@ def build_framing(
     alpha: float = 0.25,
     deadzone: float = 0.035,
     static_range: float = 0.03,
+    jump: float = 0.18,
     simplify_eps: float = 0.006,
 ) -> list[FramingKey]:
     """Build framing keys (source time) for the range ``start``..``end``."""
@@ -135,7 +138,7 @@ def build_framing(
 
     edges = [start, *[c for c in sorted(scene_cuts) if start < c < end], end]
     keys: list[FramingKey] = []
-    for shot_start, shot_end in zip(edges, edges[1:], strict=False):
+    for shot_start, shot_end in itertools.pairwise(edges):
         shot = [s for s in samples if shot_start <= s.t < shot_end]
         xs: list[float] = []
         ys: list[float] = []
@@ -155,25 +158,31 @@ def build_framing(
             keys.append(FramingKey(t=shot_start, mode="contain", cut=True))
             continue
 
-        smooth = _deadzone(_zero_phase_ema(_median3(xs), alpha), deadzone)
+        # A subject cannot cross a fifth of the frame between two samples: such a jump is a
+        # scene cut the detector missed or a switch to another person, so treat it as a cut.
+        filtered = _median3(xs)
+        breaks = [0]
+        breaks += [i for i in range(1, len(filtered)) if abs(filtered[i] - filtered[i - 1]) > jump]
+        breaks.append(len(filtered))
         half = cw / 2
-        smooth = [min(1.0 - half, max(half, x)) for x in smooth]
-        if max(smooth) - min(smooth) < static_range:
-            mid = sorted(smooth)[len(smooth) // 2]
-            path = [(shot_start, mid)]
-        else:
-            path = _simplify(list(zip(ts, smooth, strict=True)), simplify_eps)
-            path[0] = (shot_start, path[0][1])
-
         cy = sorted(ys)[len(ys) // 2]
         top = min(1.0 - ch, max(0.0, cy - ch * 0.42)) if ch < 1.0 else 0.0
-        for i, (t, x) in enumerate(path):
-            keys.append(
-                FramingKey(
-                    t=t,
-                    mode="single",
-                    viewport=Viewport(x=round(x - half, 5), y=round(top, 5), w=cw, h=ch),
-                    cut=i == 0,
+        for lo, hi in pairwise(breaks):
+            part_start = shot_start if lo == 0 else ts[lo]
+            smooth = _deadzone(_zero_phase_ema(filtered[lo:hi], alpha), deadzone)
+            smooth = [min(1.0 - half, max(half, x)) for x in smooth]
+            if max(smooth) - min(smooth) < static_range:
+                path = [(part_start, sorted(smooth)[len(smooth) // 2])]
+            else:
+                path = _simplify(list(zip(ts[lo:hi], smooth, strict=True)), simplify_eps)
+                path[0] = (part_start, path[0][1])
+            for i, (t, x) in enumerate(path):
+                keys.append(
+                    FramingKey(
+                        t=t,
+                        mode="single",
+                        viewport=Viewport(x=round(x - half, 5), y=round(top, 5), w=cw, h=ch),
+                        cut=i == 0,
+                    )
                 )
-            )
     return keys

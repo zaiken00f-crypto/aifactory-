@@ -86,9 +86,15 @@ class FakeProvider:
                 RankedClip(
                     candidate_id=cid,
                     scores=CriteriaScores(
-                        hook=base, standalone=base, emotion=base - 1, payoff=base,
-                        pace=7, length_fit=8, loop=5, debate=base - 2,
-                    ),  # fmt: skip
+                        hook=base,
+                        standalone=base,
+                        emotion=base - 1,
+                        payoff=base,
+                        pace=7,
+                        length_fit=8,
+                        loop=5,
+                        debate=base - 2,
+                    ),
                     hook_text=f"Hook {n + 1}",
                     why="Offline fixture ranking.",
                     youtube_shorts=copy,

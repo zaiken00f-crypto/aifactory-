@@ -28,12 +28,19 @@ dev = [
 ]
 
 [tool.ruff]
-line-length = 100
+line-length = 110
 target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 ignore = ["RUF001", "RUF002", "RUF003"]  # Cyrillic text in prompts and tests is intentional
+
+[tool.ruff.lint.per-file-ignores]
+"packages/core/src/clipforge_core/captions/ass.py" = ["E501"]  # ASS style rows are single lines
+"**/tests/*" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["clipforge_core", "clipforge_platform", "clipforge_api", "clipforge_workers"]
 
 [tool.mypy]
 strict = true

@@ -32,7 +32,7 @@ class Cue:
 
 
 def _display(text: str, uppercase: bool) -> str:
-    cleaned = text.strip().strip("\"«»“”")
+    cleaned = text.strip().strip('"«»“”')
     return cleaned.upper() if uppercase else cleaned
 
 

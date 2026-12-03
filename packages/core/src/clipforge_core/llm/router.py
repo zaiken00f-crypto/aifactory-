@@ -85,9 +85,7 @@ class ModelRouter:
 
     def _call(self, task: str, cfg: TaskModel, request: LLMRequest) -> LLMResult:
         prompt_tokens = estimate_tokens(request.system) + estimate_tokens(request.prompt_text)
-        estimate = estimate_llm_cost(
-            self._config.pricing, cfg.model, prompt_tokens, cfg.max_output_tokens
-        )
+        estimate = estimate_llm_cost(self._config.pricing, cfg.model, prompt_tokens, cfg.max_output_tokens)
         if estimate > self._config.budgets.per_call:
             raise BudgetExceeded(
                 f"{task}: estimated ${estimate:.2f} exceeds per_call limit "
@@ -105,11 +103,19 @@ class ModelRouter:
         except Exception as exc:
             self._record(
                 CallRecord(
-                    task=task, provider=cfg.provider, model=cfg.model, input_tokens=0,
-                    output_tokens=0, cache_read_tokens=0, cache_write_tokens=0, audio_seconds=0.0,
-                    cost_usd=0.0, duration_ms=int((time.monotonic() - started) * 1000),
-                    ok=False, error=f"{type(exc).__name__}: {exc}"[:500],
-                )  # fmt: skip
+                    task=task,
+                    provider=cfg.provider,
+                    model=cfg.model,
+                    input_tokens=0,
+                    output_tokens=0,
+                    cache_read_tokens=0,
+                    cache_write_tokens=0,
+                    audio_seconds=0.0,
+                    cost_usd=0.0,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    ok=False,
+                    error=f"{type(exc).__name__}: {exc}"[:500],
+                )
             )
             if isinstance(exc, LLMError):
                 raise
@@ -120,11 +126,17 @@ class ModelRouter:
         cost = llm_cost(self._config.pricing, price_model, result.usage)
         self._record(
             CallRecord(
-                task=task, provider=result.provider, model=result.model,
-                input_tokens=result.usage.input_tokens, output_tokens=result.usage.output_tokens,
+                task=task,
+                provider=result.provider,
+                model=result.model,
+                input_tokens=result.usage.input_tokens,
+                output_tokens=result.usage.output_tokens,
                 cache_read_tokens=result.usage.cache_read_tokens,
-                cache_write_tokens=result.usage.cache_write_tokens, audio_seconds=0.0,
-                cost_usd=cost, duration_ms=int((time.monotonic() - started) * 1000), ok=True,
-            )  # fmt: skip
+                cache_write_tokens=result.usage.cache_write_tokens,
+                audio_seconds=0.0,
+                cost_usd=cost,
+                duration_ms=int((time.monotonic() - started) * 1000),
+                ok=True,
+            )
         )
         return result
