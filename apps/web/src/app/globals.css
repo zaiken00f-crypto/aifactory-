@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/* Design tokens. See docs/DESIGN.md. */
+@theme {
+  --color-bg: #0d0e11;
+  --color-surface: #15171c;
+  --color-raised: #1d2027;
+  --color-line: #282c35;
+  --color-fg: #eceef2;
+  --color-muted: #9299a6;
+  --color-faint: #636a77;
+  --color-accent: #ffe14a;
+  --color-accent-ink: #1b1800;
+  --color-ok: #3ddc97;
+  --color-bad: #ff6b6b;
+  --color-info: #6aa9ff;
+  --color-warn: #ffb347;
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --radius-card: 14px;
+  --radius-control: 10px;
+
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

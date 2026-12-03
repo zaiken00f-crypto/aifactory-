@@ -1,0 +1,14 @@
+{
+  "name": "@clipforge/shared",
+  "version": "0.1.0",
+  "private": true,
+  "types": "./src/index.ts",
+  "exports": { ".": { "types": "./src/index.ts" } },
+  "scripts": {
+    "generate": "openapi-typescript openapi.json -o src/api.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "~5.9.3"
+  }
+}

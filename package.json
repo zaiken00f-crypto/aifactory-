@@ -1,0 +1,12 @@
+{
+  "name": "clipforge",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "gen:api": "uv run python scripts/export_openapi.py packages/shared/openapi.json && pnpm --filter @clipforge/shared generate",
+    "dev:web": "pnpm --filter @clipforge/web dev",
+    "lint": "pnpm --filter @clipforge/web lint",
+    "typecheck": "pnpm --filter @clipforge/web typecheck",
+    "build": "pnpm --filter @clipforge/web build"
+  }
+}
