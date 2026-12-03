@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
+from clipforge_core.edl.edit import build_overlays, derive_segments
 from clipforge_core.edl.schema import (
     Edl,
     EdlWord,
     Framing,
     FramingKey,
     Output,
-    Overlay,
     SourceRef,
 )
-from clipforge_core.edl.timeline import TimeMap, build_segments
+from clipforge_core.edl.timeline import TimeMap
 from clipforge_core.transcript.models import Word
 
 ASPECTS: dict[str, tuple[int, int]] = {"9:16": (1080, 1920), "1:1": (1080, 1080), "16:9": (1920, 1080)}
@@ -32,18 +32,27 @@ def build_edl(
     hook_text: str,
     cta_text: str,
     aspect: str = "9:16",
+    context_seconds: float = 0.0,
 ) -> Edl:
+    # Words around the clip are kept as deleted context, so the editor can extend the clip.
+    lo, hi = first_word, last_word
+    while lo > 0 and clip_start - words[lo - 1].start <= context_seconds:
+        lo -= 1
+    while hi < len(words) - 1 and words[hi + 1].end - clip_end <= context_seconds:
+        hi += 1
     edl_words = [
-        EdlWord(index=i, text=words[i].text, start=words[i].start, end=words[i].end)
-        for i in range(first_word, last_word + 1)
+        EdlWord(
+            index=i,
+            text=words[i].text,
+            start=words[i].start,
+            end=words[i].end,
+            deleted=not first_word <= i <= last_word,
+        )
+        for i in range(lo, hi + 1)
     ]
-    segments = build_segments(edl_words, clip_start=clip_start, clip_end=min(clip_end, src_duration))
-    duration = TimeMap(segments).duration
-    overlays: list[Overlay] = []
-    if hook_text.strip():
-        overlays.append(Overlay(kind="hook", text=hook_text.strip(), start=0.0, duration=min(2.4, duration)))
-    if cta_text.strip() and duration > 8:
-        overlays.append(Overlay(kind="cta", text=cta_text.strip(), start=None, duration=2.6))
+    # Same derivation the editor uses, so re-saving an untouched clip changes nothing.
+    segments = derive_segments(edl_words, src_duration) if edl_words else []
+    overlays = build_overlays(hook_text, cta_text, TimeMap(segments).duration)
     width, height = ASPECTS[aspect]
     return Edl(
         source=SourceRef(video_id=video_id, width=src_width, height=src_height, duration=src_duration),

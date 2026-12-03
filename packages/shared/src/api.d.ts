@@ -127,6 +127,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clips/{clip_id}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit Clip
+         * @description Save the editor state as a new revision. Cheap and synchronous: no media work happens here.
+         */
+        put: operations["edit_clip_api_v1_clips__clip_id__edit_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clips/{clip_id}/render": {
         parameters: {
             query?: never;
@@ -141,6 +161,26 @@ export interface paths {
          * @description Queue a render of the current revision. A render already in flight is reused.
          */
         post: operations["render_clip_api_v1_clips__clip_id__render_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clips/{clip_id}/revisions/{number}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Revision
+         * @description Make an earlier revision current again by copying it to the top of the history.
+         */
+        post: operations["restore_revision_api_v1_clips__clip_id__revisions__number__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -413,12 +453,135 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** CaptionPreset */
+        CaptionPreset: {
+            /**
+             * Color
+             * @default #FFFFFF
+             */
+            color: string;
+            /**
+             * Font
+             * @default Inter
+             */
+            font: string;
+            /**
+             * Highlight
+             * @default #FFE14A
+             */
+            highlight: string;
+            /**
+             * Hook Box Color
+             * @default #111111
+             */
+            hook_box_color: string;
+            /**
+             * Hook Position Y
+             * @default 0.16
+             */
+            hook_position_y: number;
+            /**
+             * Hook Size
+             * @default 72
+             */
+            hook_size: number;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
+             * Max Chars
+             * @default 18
+             */
+            max_chars: number;
+            /**
+             * Max Gap
+             * @default 0.45
+             */
+            max_gap: number;
+            /**
+             * Max Words
+             * @default 3
+             */
+            max_words: number;
+            /** Name */
+            name: string;
+            /**
+             * Outline
+             * @default 7
+             */
+            outline: number;
+            /**
+             * Outline Color
+             * @default #000000
+             */
+            outline_color: string;
+            /**
+             * Position Y
+             * @default 0.72
+             */
+            position_y: number;
+            /**
+             * Shadow
+             * @default 0
+             */
+            shadow: number;
+            /**
+             * Size
+             * @default 84
+             */
+            size: number;
+            /**
+             * Uppercase
+             * @default true
+             */
+            uppercase: boolean;
+            /**
+             * Weight
+             * @default 900
+             */
+            weight: number;
+        };
         /** ChapterOut */
         ChapterOut: {
             /** Start */
             start: number;
             /** Title */
             title: string;
+        };
+        /**
+         * ClipEdit
+         * @description The complete editable state of a clip. Saving is idempotent: send all of it.
+         */
+        ClipEdit: {
+            /**
+             * Caption Preset
+             * @default bold-pop
+             */
+            caption_preset: string;
+            /**
+             * Captions Enabled
+             * @default true
+             */
+            captions_enabled: boolean;
+            /**
+             * Cta Text
+             * @default
+             */
+            cta_text: string;
+            /** Deleted */
+            deleted: number[];
+            framing?: components["schemas"]["FramingChoice"];
+            /**
+             * Hook Text
+             * @default
+             */
+            hook_text: string;
+            /** Texts */
+            texts?: {
+                [key: string]: string;
+            };
         };
         /** ClipOut */
         ClipOut: {
@@ -436,10 +599,13 @@ export interface components {
             } | null;
             /** Id */
             id: string;
+            preview: components["schemas"]["Preview"] | null;
             /** Renders */
             renders: components["schemas"]["RenderOut"][];
             /** Revision */
             revision: number | null;
+            /** Revisions */
+            revisions: components["schemas"]["RevisionOut"][];
             /** Steps */
             steps: components["schemas"]["StepOut"][];
             /** Title */
@@ -453,6 +619,8 @@ export interface components {
         ConfigOut: {
             /** Budget Per Video */
             budget_per_video: number;
+            /** Caption Presets */
+            caption_presets: components["schemas"]["CaptionPreset"][];
             /** Clip Max Seconds */
             clip_max_seconds: number;
             /** Clip Min Seconds */
@@ -492,6 +660,20 @@ export interface components {
             /** Total Usd */
             total_usd: number;
         };
+        /** FramingChoice */
+        FramingChoice: {
+            /**
+             * Mode
+             * @default auto
+             * @enum {string}
+             */
+            mode: "auto" | "single" | "contain";
+            /**
+             * X
+             * @default 0.5
+             */
+            x: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -524,6 +706,63 @@ export interface components {
              */
             title: string;
         };
+        /** Preview */
+        Preview: {
+            /** Cues */
+            cues: components["schemas"]["PreviewCue"][];
+            /** Duration */
+            duration: number;
+            /** Framing */
+            framing: components["schemas"]["PreviewKey"][];
+            /** Overlays */
+            overlays: components["schemas"]["PreviewOverlay"][];
+        };
+        /** PreviewCue */
+        PreviewCue: {
+            /** End */
+            end: number;
+            /** Start */
+            start: number;
+            /** Words */
+            words: components["schemas"]["PreviewWord"][];
+        };
+        /** PreviewKey */
+        PreviewKey: {
+            /** Cut */
+            cut: boolean;
+            /** H */
+            h: number;
+            /** Mode */
+            mode: string;
+            /** T */
+            t: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** PreviewOverlay */
+        PreviewOverlay: {
+            /** End */
+            end: number;
+            /** Kind */
+            kind: string;
+            /** Start */
+            start: number;
+            /** Text */
+            text: string;
+        };
+        /** PreviewWord */
+        PreviewWord: {
+            /** End */
+            end: number;
+            /** Start */
+            start: number;
+            /** Text */
+            text: string;
+        };
         /** RenderOut */
         RenderOut: {
             /**
@@ -545,6 +784,16 @@ export interface components {
             status: string;
             /** Url */
             url: string | null;
+        };
+        /** RevisionOut */
+        RevisionOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Number */
+            number: number;
         };
         /** SpriteOut */
         SpriteOut: {
@@ -933,6 +1182,43 @@ export interface operations {
             };
         };
     };
+    edit_clip_api_v1_clips__clip_id__edit_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: string;
+            };
+            cookie?: {
+                cf_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClipEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     render_clip_api_v1_clips__clip_id__render_post: {
         parameters: {
             query?: never;
@@ -948,6 +1234,40 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_revision_api_v1_clips__clip_id__revisions__number__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: string;
+                number: number;
+            };
+            cookie?: {
+                cf_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

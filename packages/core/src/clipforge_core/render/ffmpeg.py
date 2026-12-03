@@ -16,6 +16,7 @@ from pathlib import Path
 
 from clipforge_core.edl.schema import Edl, FramingKey
 from clipforge_core.edl.timeline import TimeMap
+from clipforge_core.framing.manual import effective_keys
 
 MAX_CROP_KEYS = 80
 
@@ -42,7 +43,7 @@ def framing_on_clip_timeline(edl: Edl, timemap: TimeMap) -> list[ClipKey]:
     start is re-emitted there as a cut, so the picture never interpolates across a jump.
     """
     src_w, src_h = edl.source.width, edl.source.height
-    keys = sorted(edl.framing.keys, key=lambda k: k.t)
+    keys = sorted(effective_keys(edl), key=lambda k: k.t)
 
     def to_clip_key(key: FramingKey, t: float, cut: bool) -> ClipKey:
         vp = key.viewport
@@ -174,7 +175,7 @@ def build_render_command(
     single = _intervals(keys, "single", timemap.duration)
     contain = _intervals(keys, "contain", timemap.duration)
 
-    first_vp = next((k.viewport for k in edl.framing.keys if k.viewport is not None), None)
+    first_vp = next((k.viewport for k in effective_keys(edl) if k.viewport is not None), None)
     crop_w = _even((first_vp.w if first_vp else 1.0) * edl.source.width)
     crop_h = _even((first_vp.h if first_vp else 1.0) * edl.source.height)
 

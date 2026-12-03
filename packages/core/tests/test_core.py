@@ -11,12 +11,15 @@ from clipforge_core.captions.cues import build_cues
 from clipforge_core.captions.presets import get_preset
 from clipforge_core.config import load_config
 from clipforge_core.edl.build import build_edl
-from clipforge_core.edl.schema import EdlWord, FramingKey, Segment, Viewport
+from clipforge_core.edl.edit import ClipEdit, EditError, FramingChoice, apply_edit
+from clipforge_core.edl.schema import Edl, EdlWord, FramingKey, Segment, Viewport, edl_hash
 from clipforge_core.edl.timeline import TimeMap, build_segments
+from clipforge_core.framing.manual import effective_keys
 from clipforge_core.framing.track import Face, FaceSample, build_framing, crop_size
 from clipforge_core.llm.base import Usage, strict_json_schema
 from clipforge_core.llm.pricing import UnknownPrice, llm_cost, stt_cost
 from clipforge_core.llm.router import BudgetExceeded, CallRecord, ModelRouter
+from clipforge_core.preview import build_preview
 from clipforge_core.render.ffmpeg import build_render_command, framing_on_clip_timeline
 from clipforge_core.selection import (
     CriteriaScores,
@@ -236,7 +239,7 @@ def test_render_command_structure() -> None:
     cmd = build_render_command(
         edl, source=Path("/in/src.mp4"), ass_file=Path("/t/c.ass"), output=Path("/o.mp4")
     )
-    assert cmd.count("-i") == 2 and cmd[cmd.index("-ss") + 1] == "9.900"
+    assert cmd.count("-i") == 2 and cmd[cmd.index("-ss") + 1] == "9.850"
     graph = cmd[cmd.index("-filter_complex") + 1]
     assert "concat=n=2:v=1:a=1" in graph
     assert "crop=w=608:h=1080" in graph and "boxblur" in graph and "overlay=0:0:enable=" in graph
@@ -350,3 +353,88 @@ def test_router_enforces_budget_before_calling() -> None:
     with pytest.raises(BudgetExceeded):
         run_understand(router, cfg, ROOT / "prompts", build_lines(words), words, None)
     assert records == []
+
+
+# --- editing ---------------------------------------------------------------------------
+
+
+def _editable_edl() -> Edl:
+    words = [Word(text=f"w{i}", start=i * 0.5, end=i * 0.5 + 0.4) for i in range(120)]
+    return build_edl(
+        video_id="v",
+        src_width=1920,
+        src_height=1080,
+        src_duration=60.0,
+        words=words,
+        first_word=40,
+        last_word=79,
+        clip_start=19.9,
+        clip_end=40.0,
+        framing_keys=[
+            FramingKey(t=5.0, mode="single", viewport=Viewport(x=0.1, y=0, w=0.316, h=1), cut=True)
+        ],
+        hook_text="Hook",
+        cta_text="CTA",
+        context_seconds=10.0,
+    )
+
+
+def _edit(edl: Edl, **changes: object) -> ClipEdit:
+    base = ClipEdit(
+        deleted=[w.index for w in edl.words if w.deleted],
+        hook_text="Hook",
+        cta_text="CTA",
+    )
+    return base.model_copy(update=changes)
+
+
+def test_context_words_are_stored_as_deleted() -> None:
+    edl = _editable_edl()
+    live = [w.index for w in edl.words if not w.deleted]
+    assert (live[0], live[-1]) == (40, 79)
+    assert edl.words[0].index == 20 and edl.words[-1].index == 99  # ten seconds each side
+
+
+def test_edit_can_extend_trim_and_cut() -> None:
+    edl = _editable_edl()
+    before = TimeMap(edl.segments).duration
+    deleted = {w.index for w in edl.words if w.deleted}
+
+    extended = apply_edit(edl, _edit(edl, deleted=sorted(deleted - {38, 39})))
+    assert extended.segments[0].src_start < edl.segments[0].src_start
+    assert TimeMap(extended.segments).duration > before
+
+    cut = apply_edit(edl, _edit(edl, deleted=sorted(deleted | {50, 51, 52})))
+    assert len(cut.segments) == len(edl.segments) + 1
+    assert TimeMap(cut.segments).duration < before
+    assert edl.words[30].deleted == (edl.words[30].index in deleted)  # the input is untouched
+
+    with pytest.raises(EditError):
+        apply_edit(edl, _edit(edl, deleted=[w.index for w in edl.words]))
+
+
+def test_edit_text_overlays_and_manual_framing() -> None:
+    edl = _editable_edl()
+    edited = apply_edit(
+        edl,
+        _edit(
+            edl,
+            texts={40: "  Сәлем\n"},
+            hook_text="",
+            caption_preset="clean",
+            framing=FramingChoice(mode="single", x=0.95),
+        ),
+    )
+    assert next(w.text for w in edited.words if w.index == 40) == "Сәлем"
+    assert [o.kind for o in edited.overlays] == ["cta"]
+    assert edited.framing.keys == edl.framing.keys  # analysis survives the override
+    (key,) = effective_keys(edited)
+    assert key.viewport is not None and key.viewport.x + key.viewport.w == pytest.approx(1.0, abs=1e-3)
+    assert effective_keys(apply_edit(edited, _edit(edl))) == edl.framing.keys  # back to auto
+    assert edl_hash(apply_edit(edl, _edit(edl))) == edl_hash(edl)  # a no-op edit is not a new revision
+
+    preview = build_preview(edited)
+    assert preview.cues and preview.cues[0].words[0].text == "Сәлем"  # "clean" keeps the case
+    assert preview.overlays[0].end == pytest.approx(preview.duration)
+    command = build_render_command(edited, source=Path("s.mp4"), ass_file=None, output=Path("o.mp4"))
+    assert "crop=" in " ".join(command)

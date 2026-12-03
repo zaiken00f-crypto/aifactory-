@@ -32,9 +32,41 @@ class CaptionPreset(BaseModel):
     hook_position_y: float = 0.16
     hook_box_color: str = "#111111"
 
+    label: str = ""
+
 
 BUILTIN: dict[str, CaptionPreset] = {
-    "bold-pop": CaptionPreset(name="bold-pop"),
+    "bold-pop": CaptionPreset(name="bold-pop", label="Bold pop"),
+    "clean": CaptionPreset(
+        name="clean",
+        label="Clean",
+        weight=700,
+        size=64,
+        uppercase=False,
+        highlight="#7CFFB2",
+        outline=5.0,
+        max_words=4,
+        max_chars=24,
+    ),
+    "neon": CaptionPreset(
+        name="neon",
+        label="Neon",
+        size=80,
+        highlight="#3DF5FF",
+        outline_color="#1A0B3B",
+        outline=8.0,
+        position_y=0.68,
+    ),
+    "one-word": CaptionPreset(
+        name="one-word",
+        label="One word",
+        size=112,
+        highlight="#FFFFFF",
+        outline=9.0,
+        position_y=0.62,
+        max_words=1,
+        max_chars=14,
+    ),
 }
 
 

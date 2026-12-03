@@ -83,3 +83,52 @@ def test_costs_and_config(client: TestClient) -> None:
     assert client.get("/api/v1/costs").json()["total_usd"] == 0
     config = client.get("/api/v1/config").json()
     assert {m["task"] for m in config["models"]} >= {"transcribe", "understand", "rank"}
+
+
+def test_edit_and_restore_clip_revisions(client: TestClient) -> None:
+    from clipforge_core.edl.build import build_edl
+    from clipforge_core.edl.schema import edl_hash
+    from clipforge_core.transcript.models import Word
+    from clipforge_platform.db import session_scope
+    from clipforge_platform.models import Clip, ClipRevision, Video
+
+    words = [Word(text=f"w{i}", start=i * 0.5, end=i * 0.5 + 0.4) for i in range(80)]
+    edl = build_edl(
+        video_id="vid",
+        src_width=1920,
+        src_height=1080,
+        src_duration=40.0,
+        words=words,
+        first_word=20,
+        last_word=59,
+        clip_start=9.9,
+        clip_end=30.0,
+        framing_keys=[],
+        hook_text="Hook",
+        cta_text="CTA",
+        context_seconds=5.0,
+    )
+    with session_scope() as session:
+        session.add(Video(id="vid", source_kind="local", source_url="x"))
+        session.add(Clip(id="clip", video_id="vid", title="t"))
+        session.add(
+            ClipRevision(id="rev1", clip_id="clip", number=1, edl=edl.model_dump(), edl_hash=edl_hash(edl))
+        )
+
+    clip = client.get("/api/v1/clips/clip").json()
+    assert clip["revision"] == 1 and clip["preview"]["cues"]
+    deleted = [w["index"] for w in clip["edl"]["words"] if w["deleted"]]
+    state = {"deleted": deleted, "hook_text": "Hook", "cta_text": "CTA"}
+
+    same = client.put("/api/v1/clips/clip/edit", json=state).json()
+    assert same["revision"] == 1  # nothing changed: no new revision
+
+    edited = client.put("/api/v1/clips/clip/edit", json={**state, "deleted": [*deleted, 30, 31]}).json()
+    assert edited["revision"] == 2 and edited["duration"] < clip["duration"]
+
+    everything = [w["index"] for w in clip["edl"]["words"]]
+    assert client.put("/api/v1/clips/clip/edit", json={**state, "deleted": everything}).status_code == 422
+
+    restored = client.post("/api/v1/clips/clip/revisions/1/restore").json()
+    assert restored["revision"] == 3 and restored["duration"] == clip["duration"]
+    assert client.post("/api/v1/clips/clip/revisions/9/restore").status_code == 404

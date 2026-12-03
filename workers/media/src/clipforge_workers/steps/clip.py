@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import tempfile
 import time
 from pathlib import Path
@@ -14,7 +12,7 @@ from clipforge_core.captions.ass import build_ass
 from clipforge_core.captions.cues import build_cues
 from clipforge_core.captions.presets import get_preset
 from clipforge_core.edl.build import ASPECTS, build_edl
-from clipforge_core.edl.schema import Edl
+from clipforge_core.edl.schema import Edl, edl_hash
 from clipforge_core.edl.timeline import TimeMap
 from clipforge_core.framing.track import build_framing
 from clipforge_core.render.ffmpeg import build_render_command
@@ -27,9 +25,8 @@ from clipforge_workers.faces import sample_faces
 from clipforge_workers.ffmpeg_utils import probe, run_ffmpeg
 from clipforge_workers.runner import StepContext, StepFailed, handler
 
-
-def edl_hash(edl: Edl) -> str:
-    return hashlib.sha256(json.dumps(edl.model_dump(), sort_keys=True).encode()).hexdigest()
+# Words and face tracking this far around the candidate are kept, so the editor can extend it.
+CONTEXT_SECONDS = 15.0
 
 
 @handler("edit")
@@ -54,13 +51,15 @@ def edit(ctx: StepContext) -> None:
     signals = Signals.model_validate(signals_payload)
 
     ctx.progress(0.1, "Tracking faces")
-    samples = sample_faces(proxy_path, ctx.settings.models_dir, start=start, end=end)
+    track_start = max(0.0, start - CONTEXT_SECONDS)
+    track_end = min(duration, end + CONTEXT_SECONDS)
+    samples = sample_faces(proxy_path, ctx.settings.models_dir, start=track_start, end=track_end)
     out_w, out_h = ASPECTS["9:16"]
     keys = build_framing(
         samples,
-        signals.cuts_between(start, end),
-        start=start,
-        end=end,
+        signals.cuts_between(track_start, track_end),
+        start=track_start,
+        end=track_end,
         src_w=width,
         src_h=height,
         out_w=out_w,
@@ -80,6 +79,7 @@ def edit(ctx: StepContext) -> None:
         framing_keys=keys,
         hook_text=hook,
         cta_text=ctx.settings.cta_text,
+        context_seconds=CONTEXT_SECONDS,
     )
     if not edl.segments:
         raise StepFailed("the candidate contains no speech to cut")

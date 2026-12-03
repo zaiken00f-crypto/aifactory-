@@ -32,6 +32,7 @@ from clipforge_api.schemas import (
     MeOut,
     TaskModelOut,
 )
+from clipforge_core.captions.presets import BUILTIN
 from clipforge_platform.accounting import get_config
 from clipforge_platform.events import CHANNEL
 from clipforge_platform.models import ModelCall, PipelineStep, Video
@@ -149,6 +150,7 @@ def config(settings: Cfg) -> ConfigOut:
         budget_per_video=cfg.budgets.per_video,
         source_retention_days=settings.source_retention_days,
         weights=cfg.platforms.weights,
+        caption_presets=list(BUILTIN.values()),
     )
 
 

@@ -7,6 +7,9 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from clipforge_core.captions.presets import CaptionPreset
+from clipforge_core.edl.schema import Edl
+from clipforge_core.preview import Preview, build_preview
 from clipforge_platform.models import Candidate, Clip, PipelineStep, Render, Video
 
 MEDIA_PREFIX = "/api/v1/media/"
@@ -210,6 +213,11 @@ class RenderOut(BaseModel):
         )
 
 
+class RevisionOut(BaseModel):
+    number: int
+    created_at: datetime
+
+
 class ClipOut(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -221,6 +229,8 @@ class ClipOut(BaseModel):
     revision: int | None
     edl: dict[str, Any] | None
     duration: float | None
+    preview: Preview | None
+    revisions: list[RevisionOut]
     steps: list[StepOut]
     renders: list[RenderOut]
     created_at: datetime
@@ -228,9 +238,8 @@ class ClipOut(BaseModel):
 
 def clip_out(clip: Clip, candidate: Candidate | None, steps: list[PipelineStep]) -> ClipOut:
     revision = clip.revisions[-1] if clip.revisions else None
-    duration: float | None = None
-    if revision is not None:
-        duration = round(sum(s["src_end"] - s["src_start"] for s in revision.edl.get("segments", [])), 2)
+    preview = build_preview(Edl.model_validate(revision.edl)) if revision is not None else None
+    duration = round(preview.duration, 2) if preview is not None else None
     return ClipOut(
         id=clip.id,
         video_id=clip.video_id,
@@ -240,6 +249,8 @@ def clip_out(clip: Clip, candidate: Candidate | None, steps: list[PipelineStep])
         revision=revision.number if revision else None,
         edl=revision.edl if revision else None,
         duration=duration,
+        preview=preview,
+        revisions=[RevisionOut(number=r.number, created_at=r.created_at) for r in clip.revisions[-30:]],
         steps=[StepOut.of(s) for s in steps],
         renders=[RenderOut.of(r, revision.edl_hash if revision else None) for r in reversed(clip.renders)],
         created_at=clip.created_at,
@@ -302,3 +313,4 @@ class ConfigOut(BaseModel):
     budget_per_video: float
     source_retention_days: int
     weights: dict[str, float]
+    caption_presets: list[CaptionPreset]

@@ -8,8 +8,10 @@ from sqlalchemy.orm import selectinload
 
 from clipforge_api.deps import Auth, Db
 from clipforge_api.schemas import ClipOut, clip_out
+from clipforge_core.edl.edit import ClipEdit, EditError, apply_edit
+from clipforge_core.edl.schema import Edl, edl_hash
 from clipforge_platform import pipeline
-from clipforge_platform.models import Candidate, Clip, PipelineStep, Render, new_id
+from clipforge_platform.models import Candidate, Clip, ClipRevision, PipelineStep, Render, new_id
 from clipforge_platform.queue import dispatch
 
 router = APIRouter(prefix="/api/v1", dependencies=[Auth], tags=["clips"])
@@ -42,6 +44,46 @@ def list_clips(session: Db, video_id: str | None = None) -> list[ClipOut]:
 
 @router.get("/clips/{clip_id}")
 def get_clip(clip_id: str, session: Db) -> ClipOut:
+    return _out(session, _get(session, clip_id))
+
+
+def _add_revision(session: Db, clip: Clip, edl: Edl) -> None:
+    """Append a revision unless the document is identical to the current one."""
+    digest = edl_hash(edl)
+    latest = clip.revisions[-1]
+    if latest.edl_hash == digest:
+        return
+    session.add(
+        ClipRevision(
+            id=new_id(), clip_id=clip.id, number=latest.number + 1, edl=edl.model_dump(), edl_hash=digest
+        )
+    )
+    session.commit()
+    session.expire(clip)
+
+
+@router.put("/clips/{clip_id}/edit")
+def edit_clip(clip_id: str, body: ClipEdit, session: Db) -> ClipOut:
+    """Save the editor state as a new revision. Cheap and synchronous: no media work happens here."""
+    clip = _get(session, clip_id)
+    if not clip.revisions:
+        raise HTTPException(status.HTTP_409_CONFLICT, "the clip is still being prepared")
+    try:
+        edl = apply_edit(Edl.model_validate(clip.revisions[-1].edl), body)
+    except EditError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    _add_revision(session, clip, edl)
+    return _out(session, _get(session, clip_id))
+
+
+@router.post("/clips/{clip_id}/revisions/{number}/restore")
+def restore_revision(clip_id: str, number: int, session: Db) -> ClipOut:
+    """Make an earlier revision current again by copying it to the top of the history."""
+    clip = _get(session, clip_id)
+    revision = next((r for r in clip.revisions if r.number == number), None)
+    if revision is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "revision not found")
+    _add_revision(session, clip, Edl.model_validate(revision.edl))
     return _out(session, _get(session, clip_id))
 
 

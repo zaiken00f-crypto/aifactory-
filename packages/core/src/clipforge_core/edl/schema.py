@@ -7,6 +7,8 @@ deleting a word never invalidates the framing track. Overlays are on the clip ti
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -54,9 +56,17 @@ class FramingKey(_Strict):
     cut: bool = False  # do not interpolate from the previous key
 
 
+class ManualFraming(_Strict):
+    """The owner's override. The analysed ``keys`` are kept so "auto" can be restored."""
+
+    mode: FramingMode
+    x: float = 0.5  # horizontal centre of the crop, normalised; used by "single"
+
+
 class Framing(_Strict):
     analyzer_version: int = 1
     keys: list[FramingKey] = Field(default_factory=list)
+    manual: ManualFraming | None = None
 
 
 class Captions(_Strict):
@@ -99,3 +109,8 @@ class Edl(_Strict):
     overlays: list[Overlay] = Field(default_factory=list)
     audio: Audio = Field(default_factory=Audio)
     output: Output = Field(default_factory=Output)
+
+
+def edl_hash(edl: Edl) -> str:
+    """Identity of an edit: two revisions with the same hash render the same file."""
+    return hashlib.sha256(json.dumps(edl.model_dump(), sort_keys=True).encode()).hexdigest()
