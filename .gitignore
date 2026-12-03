@@ -1,0 +1,10 @@
+# Reference repos for research (shallow clones, never committed)
+/reference/
+
+.env
+.env.*
+!.env.example
+node_modules/
+__pycache__/
+.venv/
+.DS_Store
