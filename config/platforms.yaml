@@ -1,0 +1,20 @@
+# Clip length policy. Candidates outside [min_seconds, max_seconds] are discarded in code.
+clip:
+  min_seconds: 15
+  max_seconds: 90
+  target_min_seconds: 20
+  target_max_seconds: 60
+platforms:
+  youtube_shorts: { max_seconds: 180 }
+  tiktok:         { max_seconds: 600 }
+  reels:          { max_seconds: 180 }
+# Weights of the eight virality criteria (0-10 each) in the 0-100 total.
+weights:
+  hook: 0.24
+  standalone: 0.16
+  emotion: 0.14
+  payoff: 0.14
+  pace: 0.08
+  length_fit: 0.08
+  loop: 0.06
+  debate: 0.10

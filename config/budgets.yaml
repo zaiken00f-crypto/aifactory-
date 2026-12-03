@@ -1,0 +1,4 @@
+# USD limits for model spend. A step that would exceed a limit fails with a clear
+# message before the call is made; raise the limit and retry the step.
+per_video: 3.00
+per_call: 2.00
