@@ -285,8 +285,14 @@ def understand(ctx: StepContext) -> None:
         session.execute(
             delete(Candidate).where(Candidate.video_id == ctx.video_id, Candidate.id.not_in(used))
         )
+        kept = {
+            (row.start_line, row.end_line)
+            for row in session.scalars(select(Candidate).where(Candidate.video_id == ctx.video_id))
+        }
         for item in payload["candidates"]:
             cand = ResolvedCandidate.model_validate(item)
+            if (cand.raw.start_line, cand.raw.end_line) in kept:
+                continue
             session.add(
                 Candidate(
                     id=new_id(),

@@ -55,13 +55,13 @@ def list_videos(session: Db) -> list[VideoOut]:
 def create_video(body: VideoCreate, session: Db, settings: Cfg) -> VideoOut:
     if not body.rights_confirmed:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             "confirm that this is your own content or that you hold the rights to it",
         )
     try:
         source = classify_source(body.url, allow_local=settings.allow_local_sources)
     except SourceError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     video = Video(id=new_id(), source_kind=source.kind, source_url=source.url, title=body.title.strip())
     session.add(video)
     session.flush()
