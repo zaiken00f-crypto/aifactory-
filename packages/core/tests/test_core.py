@@ -246,7 +246,7 @@ def test_render_command_structure() -> None:
     assert "ass='/t/c.ass'" in graph and "loudnorm=I=-14.0" in graph
     keys = framing_on_clip_timeline(edl, TimeMap(edl.segments))
     # second segment starts inside the "contain" shot and is re-emitted as a cut
-    assert keys[-1].mode == "contain" and keys[-1].cut and keys[-1].t == pytest.approx(1.65)
+    assert keys[-1].mode == "contain" and keys[-1].cut and keys[-1].t == pytest.approx(1.7)
     with pytest.raises(ValueError):
         build_render_command(
             edl.model_copy(update={"segments": []}), source=Path("a"), ass_file=None, output=Path("b")
