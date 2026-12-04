@@ -12,7 +12,7 @@ cp .env.example .env
 `SITE_ADDRESS` (домен — тогда Caddy сам получит сертификат).
 
 ```bash
-docker compose -f infra/docker-compose.yml up -d --build
+docker compose --env-file .env -f infra/docker-compose.yml up -d --build
 ```
 
 Миграции применяются автоматически сервисом `migrate`. Интерфейс — на `SITE_ADDRESS`.

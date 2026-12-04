@@ -45,3 +45,41 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm build
+
+  docker:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure a stack with fake model providers
+        run: |
+          cat > .env <<'ENV'
+          ADMIN_PASSWORD=
+          SESSION_SECRET=ci-only
+          POSTGRES_PASSWORD=ci-only
+          SITE_ADDRESS=:80
+          COOKIE_SECURE=false
+          ALLOW_LOCAL_SOURCES=true
+          ENV
+          python3 - <<'PY'
+          import pathlib, yaml
+          path = pathlib.Path("config/models.yaml")
+          models = yaml.safe_load(path.read_text())
+          models["tasks"]["transcribe"].update(provider="fake", model="fake-stt")
+          for task in ("understand", "rank"):
+              models["tasks"][task].update(provider="fake", model="fake-llm")
+              models["tasks"][task].pop("effort", None)
+          models.pop("fallbacks", None)
+          path.write_text(yaml.safe_dump(models))
+          PY
+      - run: docker compose --env-file .env -f infra/docker-compose.yml up -d --build
+      - run: scripts/smoke_compose.sh http://localhost
+      - name: Logs on failure
+        if: failure()
+        run: docker compose --env-file .env -f infra/docker-compose.yml logs --tail 80
+      - name: Single-container start script works
+        run: |
+          docker compose --env-file .env -f infra/docker-compose.yml stop api worker
+          docker compose --env-file .env -f infra/docker-compose.yml run -d --name single -e PORT=8000 api scripts/start_single.sh
+          for i in $(seq 30); do docker exec single curl -fsS localhost:8000/api/v1/healthz && break; sleep 2; done
+          docker exec single curl -fsS localhost:8000/api/v1/healthz
+          docker top single | grep -q dramatiq

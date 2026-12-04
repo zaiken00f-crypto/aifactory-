@@ -1,6 +1,6 @@
 # Single-server deployment. From the repository root:
 #   cp .env.example .env   (fill it in)
-#   docker compose -f infra/docker-compose.yml up -d --build
+#   docker compose --env-file .env -f infra/docker-compose.yml up -d --build
 name: clipforge
 
 x-app: &app
