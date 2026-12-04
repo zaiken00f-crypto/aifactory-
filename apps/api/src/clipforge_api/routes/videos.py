@@ -132,6 +132,19 @@ def patch_candidate(candidate_id: str, body: CandidatePatch, session: Db) -> Can
     return CandidateOut.of(row, clip.id if clip else None)
 
 
+def _clip_out(session: Db, clip: Clip, candidate: Candidate) -> ClipOut:
+    steps = session.scalars(select(PipelineStep).where(PipelineStep.clip_id == clip.id)).all()
+    return clip_out(clip, candidate, list(steps))
+
+
+def _start_clip(session: Db, candidate: Candidate) -> tuple[Clip, pipeline.Dispatch]:
+    candidate.status = "accepted"
+    clip = Clip(id=new_id(), video_id=candidate.video_id, candidate_id=candidate.id, title=candidate.title)
+    session.add(clip)
+    session.flush()
+    return clip, pipeline.create_edit_step(session, clip)
+
+
 @router.post("/candidates/{candidate_id}/clip", status_code=status.HTTP_201_CREATED)
 def create_clip(candidate_id: str, session: Db) -> ClipOut:
     """Accept a candidate: create its clip and queue the automatic edit. Idempotent."""
@@ -140,15 +153,31 @@ def create_clip(candidate_id: str, session: Db) -> ClipOut:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "candidate not found")
     existing = session.scalar(select(Clip).where(Clip.candidate_id == candidate_id))
     if existing is not None:
-        steps = session.scalars(select(PipelineStep).where(PipelineStep.clip_id == existing.id)).all()
-        return clip_out(existing, candidate, list(steps))
-    candidate.status = "accepted"
-    clip = Clip(id=new_id(), video_id=candidate.video_id, candidate_id=candidate.id, title=candidate.title)
-    session.add(clip)
-    session.flush()
-    ready = pipeline.create_edit_step(session, clip)
+        return _clip_out(session, existing, candidate)
+    clip, ready = _start_clip(session, candidate)
     session.commit()
     dispatch(ready)
     session.refresh(clip)
-    steps = session.scalars(select(PipelineStep).where(PipelineStep.clip_id == clip.id)).all()
-    return clip_out(clip, candidate, list(steps))
+    return _clip_out(session, clip, candidate)
+
+
+@router.post("/videos/{video_id}/clips", status_code=status.HTTP_201_CREATED)
+def create_clips_for_accepted(video_id: str, session: Db) -> list[ClipOut]:
+    """Create a clip for every accepted candidate that does not have one yet."""
+    _get_video(session, video_id)
+    taken = select(Clip.candidate_id).where(Clip.video_id == video_id, Clip.candidate_id.is_not(None))
+    candidates = session.scalars(
+        select(Candidate).where(
+            Candidate.video_id == video_id, Candidate.status == "accepted", Candidate.id.not_in(taken)
+        )
+    ).all()
+    started = [(candidate, *_start_clip(session, candidate)) for candidate in candidates]
+    session.commit()
+    for _, _, ready in started:
+        dispatch(ready)
+    events.publish("video", video_id=video_id, status="clips")
+    out = []
+    for candidate, clip, _ in started:
+        session.refresh(clip)
+        out.append(_clip_out(session, clip, candidate))
+    return out

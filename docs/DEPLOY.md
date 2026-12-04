@@ -35,6 +35,22 @@ YouTube может блокировать IP дата-центров. Если �
    запуск с `--profile youtube-pot`;
 3. запасной путь — положить файл на Google Drive и вставить ссылку на него.
 
+## На Railway (или другом хостинге без общего диска)
+
+Vercel для сервиса целиком не подходит: там нет долгих фоновых задач, ffmpeg и постоянного диска.
+На Railway сервисы не могут делить один диск, а API отдаёт файлы, которые пишут воркеры, — поэтому
+API и воркеры запускаются одним контейнером.
+
+| Сервис | Из чего | Настройки |
+|---|---|---|
+| Postgres | шаблон Railway | — |
+| Redis | шаблон Railway | — |
+| `app` | `infra/Dockerfile.python` | команда запуска `scripts/start_single.sh`; диск (volume) на `/data`; переменные из `.env.example`, `DATABASE_URL` из Postgres, `REDIS_URL` из Redis |
+| `web` | `infra/Dockerfile.web` | аргумент сборки `API_URL` — внутренний адрес сервиса `app` (например `http://app.railway.internal:8000`); публичный домен |
+
+Публичный домен нужен только сервису `web`: он сам проксирует `/api` в `app`. Для `app` задайте
+`PORT=8000`, `COOKIE_SECURE=true`, `ADMIN_PASSWORD` и `SESSION_SECRET`.
+
 ## Локально без Docker
 
 Нужны Python 3.13 + uv, Node 22 + pnpm, ffmpeg, PostgreSQL, Redis.

@@ -87,26 +87,43 @@ def restore_revision(clip_id: str, number: int, session: Db) -> ClipOut:
     return _out(session, _get(session, clip_id))
 
 
+def _queue_render(session: Db, clip: Clip, *, skip_done: bool) -> pipeline.Dispatch:
+    """Queue a render of the current revision unless one is in flight (or, optionally, done)."""
+    revision = clip.revisions[-1]
+    reusable = ("queued", "running", "done") if skip_done else ("queued", "running")
+    if any(r.edl_hash == revision.edl_hash and r.status in reusable for r in clip.renders):
+        return []
+    render = Render(id=new_id(), clip_id=clip.id, revision_id=revision.id, edl_hash=revision.edl_hash)
+    session.add(render)
+    session.flush()
+    return pipeline.create_render_step(session, clip, render)
+
+
 @router.post("/clips/{clip_id}/render", status_code=status.HTTP_202_ACCEPTED)
 def render_clip(clip_id: str, session: Db) -> ClipOut:
     """Queue a render of the current revision. A render already in flight is reused."""
     clip = _get(session, clip_id)
     if not clip.revisions:
         raise HTTPException(status.HTTP_409_CONFLICT, "the clip is still being prepared")
-    revision = clip.revisions[-1]
-    active = next(
-        (r for r in clip.renders if r.edl_hash == revision.edl_hash and r.status in ("queued", "running")),
-        None,
-    )
-    if active is None:
-        render = Render(id=new_id(), clip_id=clip.id, revision_id=revision.id, edl_hash=revision.edl_hash)
-        session.add(render)
-        session.flush()
-        ready = pipeline.create_render_step(session, clip, render)
-        session.commit()
-        dispatch(ready)
-        session.refresh(clip)
+    ready = _queue_render(session, clip, skip_done=False)
+    session.commit()
+    dispatch(ready)
+    session.expire_all()
     return _out(session, _get(session, clip_id))
+
+
+@router.post("/videos/{video_id}/renders", status_code=status.HTTP_202_ACCEPTED)
+def render_all(video_id: str, session: Db) -> list[ClipOut]:
+    """Render every clip of the video whose current revision has no render yet."""
+    clips = session.scalars(select(Clip).where(Clip.video_id == video_id).options(*_LOAD)).all()
+    ready: pipeline.Dispatch = []
+    for clip in clips:
+        if clip.revisions:
+            ready += _queue_render(session, clip, skip_done=True)
+    session.commit()
+    dispatch(ready)
+    session.expire_all()
+    return list_clips(session, video_id)
 
 
 @router.delete("/clips/{clip_id}", status_code=status.HTTP_204_NO_CONTENT)

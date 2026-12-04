@@ -132,3 +132,38 @@ def test_edit_and_restore_clip_revisions(client: TestClient) -> None:
     restored = client.post("/api/v1/clips/clip/revisions/1/restore").json()
     assert restored["revision"] == 3 and restored["duration"] == clip["duration"]
     assert client.post("/api/v1/clips/clip/revisions/9/restore").status_code == 404
+
+
+def test_database_url_from_hosting_platforms_is_normalised() -> None:
+    from clipforge_platform.settings import Settings
+
+    assert (
+        Settings(database_url="postgres://u:p@h:5432/d").database_url == "postgresql+psycopg://u:p@h:5432/d"
+    )
+    assert Settings(database_url="postgresql://u:p@h/d").database_url == "postgresql+psycopg://u:p@h/d"
+    assert Settings(database_url="sqlite:///x.db").database_url == "sqlite:///x.db"
+
+
+def test_batch_clips_and_renders(client: TestClient, env: list[tuple[str, str]]) -> None:
+    from clipforge_platform.db import session_scope
+    from clipforge_platform.models import Candidate, Video
+
+    with session_scope() as session:
+        session.add(Video(id="vid", source_kind="local", source_url="x"))
+        for i, state in enumerate(["accepted", "accepted", "new", "rejected"]):
+            session.add(
+                Candidate(
+                    id=f"c{i}", video_id="vid", start_line=i, end_line=i, first_word=0, last_word=1,
+                    start=0.0, end=20.0, title=f"t{i}", status=state,
+                )
+            )  # fmt: skip
+
+    created = client.post("/api/v1/videos/vid/clips").json()
+    assert sorted(c["candidate"]["id"] for c in created) == ["c0", "c1"]
+    assert [step for _, step in env] == ["edit", "edit"]
+    assert client.post("/api/v1/videos/vid/clips").json() == []  # idempotent
+    assert len(client.get("/api/v1/clips?video_id=vid").json()) == 2
+
+    # No clip has an edit yet, so there is nothing to render.
+    client.post("/api/v1/videos/vid/renders")
+    assert [step for _, step in env] == ["edit", "edit"]

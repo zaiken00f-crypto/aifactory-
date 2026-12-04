@@ -52,5 +52,6 @@ url=$(curl -fsS "$base/api/v1/clips/$clip" | json "d['renders'][0]['url']")
 size=$(curl -fsS -o /dev/null -w '%{size_download}' "$base$url")
 echo "rendered clip: $size bytes"
 [ "$size" -gt 100000 ]
-timeout 5 curl -fsSN "$base/api/v1/events" | head -1 | grep -q "event: ready"
+# The stream never ends, so the timeout is the expected way out.
+(timeout 5 curl -fsSN "$base/api/v1/events" || true) | head -1 | grep -q "event: ready"
 echo "smoke test passed"
