@@ -11,6 +11,7 @@ import { CandidateCard } from "@/components/candidate-card";
 import { PipelineStepper } from "@/components/pipeline-stepper";
 import { Player, type PlayerHandle } from "@/components/player";
 import { Button } from "@/components/ui/button";
+import { VideoClips } from "@/components/video-clips";
 import { Card, EmptyState, ErrorNote, Mono, Skeleton } from "@/components/ui/primitives";
 import { api, keys } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -281,6 +282,7 @@ export default function VideoPage() {
                   Превью появится после шага «Прокси»
                 </div>
               )}
+              <VideoClips videoId={video.data.id} />
               {video.data.summary ? (
                 <Card className="p-4">
                   <h2 className="text-sm font-medium">О чём выпуск</h2>

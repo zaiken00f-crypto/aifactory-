@@ -10,11 +10,13 @@ before making structural decisions. Do not re-research what is already recorded 
 - Phase 1 (architecture): done — `docs/ARCHITECTURE.md` (section 15 lists what changed since)
 - Phase 2 (MVP): built, awaiting the owner's review. Link → transcript → candidates → clip →
   9:16 render with captions → download, with pipeline view and cost accounting.
-  Verified end to end only with fake providers; real STT/LLM calls, YouTube/Drive ingest and
-  the Docker build have not been run yet (no keys and no Docker in the build sandbox).
+  Verified end to end only with fake providers, including the Docker Compose stack (CI job
+  `docker` runs `scripts/smoke_compose.sh`). Real STT/LLM calls and YouTube/Drive ingest have
+  not been run yet (no API keys in the build sandbox). Not deployed anywhere yet.
 - Phase 3 (clip editor): built, awaiting the owner's review. Word-based editing (cut, restore,
   extend, fix caption spelling), render-free preview, caption presets, hook/CTA text, manual
-  framing, revision history with restore. Same verification caveat as Phase 2.
+  framing, revision history with restore, batch "clips from accepted" and "render all".
+  Same verification caveat as Phase 2.
 - Phase 4 (connectors): not started.
 
 Update this section at the end of every phase.
@@ -95,6 +97,10 @@ Gotchas:
 - The queue never retries (`max_retries=0`): a retry could repeat a paid model call. Retries are
   explicit, through `pipeline.retry_step`.
 - Step handlers register on import of `clipforge_workers.actors`.
+- The API serves files the workers write, so both need the same disk. On hosts without shared
+  volumes (Railway, Render) run them as one container: `scripts/start_single.sh`.
+- Pass `--env-file .env` to `docker compose`: the compose file lives in `infra/`, the env file
+  at the repository root.
 - Editing rules live only in Python (`packages/core/edl/edit.py`, `preview.py`). The browser
   executes `ClipOut.preview`; do not re-implement cue packing or framing in TypeScript.
 - Words around a clip are stored in the EDL as `deleted` context. "Deleted" therefore means

@@ -58,6 +58,8 @@ export const api = {
 
   clips: (videoId?: string) => request<Clip[]>(`/clips${videoId ? `?video_id=${videoId}` : ""}`),
   clip: (id: string) => request<Clip>(`/clips/${id}`),
+  createClipsForAccepted: (videoId: string) => request<Clip[]>(`/videos/${videoId}/clips`, { method: "POST" }),
+  renderAll: (videoId: string) => request<Clip[]>(`/videos/${videoId}/renders`, { method: "POST" }),
   renderClip: (id: string) => request<Clip>(`/clips/${id}/render`, { method: "POST" }),
   editClip: (id: string, body: ClipEdit) => request<Clip>(`/clips/${id}/edit`, { method: "PUT", body }),
   restoreRevision: (id: string, number: number) =>
